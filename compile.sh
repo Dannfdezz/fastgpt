@@ -1,0 +1,2 @@
+ref=microsoft.netframework.referenceassemblies.net48/build/.NETFramework/v4.8
+runtime/dotnet microsoft.net.compilers.toolset/tasks/netcore/bincore/csc.dll -nologo -nostdlib -target:winexe -platform:x64 -win32icon:FastGPT.ico -out:net/Aurora.exe $(for f in mscorlib System System.Core System.Windows.Forms System.Drawing Microsoft.CSharp System.Net.Http;do echo -r:$ref/$f.dll;done) -r:net/Microsoft.Web.WebView2.Core.dll -r:net/Microsoft.Web.WebView2.WinForms.dll Window.cs
