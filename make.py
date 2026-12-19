@@ -27,7 +27,7 @@ void entry(void){
  if(!SetCurrentDirectoryW(path))fail(); save(L"launcher.txt",(char*)original,count);
 '''
 asm='\n.section .data,"aw"\n'
-for i,f in enumerate([Path(x) for x in ['portable.py','whisper.zip','docs.zip','splash.py','panel.raw','FastGPT.ico','fastgpt.py','ui.html','cli.zip','git.zip']]+sorted(Path('pythonemb').iterdir())+[x for x in Path('net').iterdir() if 'Wpf' not in x.name]):
+for i,f in enumerate([Path(x) for x in ['portable.py','apply_update.py','whisper.zip','docs.zip','splash.py','panel.raw','FastGPT.ico','fastgpt.py','ui.html','cli.zip','git.zip']]+sorted(Path('pythonemb').iterdir())+[x for x in Path('net').iterdir() if 'Wpf' not in x.name]):
  asm+=f'.globl blob{i}\nblob{i}: .incbin "{f}"\n'
  s+=f'extern char blob{i}[]; save(L"{f.name}",blob{i},{f.stat().st_size});\n'
 s+=r'''
