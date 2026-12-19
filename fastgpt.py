@@ -250,8 +250,18 @@ def run(d):
             return subprocess.run(['gh',*args],capture_output=True,encoding='utf8',timeout=30)
         user=gh('api','user','--hostname','github.com','--jq','.login')
         if user.returncode and a=='auth':
-            subprocess.run(['gh','auth','login','--hostname','github.com','--git-protocol','https','--web'],creationflags=getattr(subprocess,'CREATE_NEW_CONSOLE',0),check=True,timeout=420)
-            user=gh('api','user','--hostname','github.com','--jq','.login')
+            flow=subprocess.run(['gh','auth','login','--hostname','github.com','--git-protocol','https','--web','--no-browser'],capture_output=True,encoding='utf8',timeout=15,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            match=re.search(r'([A-Z0-9]{4}-[A-Z0-9]{4})',flow.stdout+'\n'+flow.stderr)
+            if not match:raise ValueError('GitHub no ha iniciado la autorización. Abre otra vez el cuadro de GitHub.')
+            code=match.group(1)
+            web='https://github.com/login/device?code='+code
+            threading.Thread(target=lambda:__import__('webbrowser').open(web),daemon=True).start()
+            deadline=time.monotonic()+240
+            while time.monotonic()<deadline:
+                time.sleep(2)
+                user=gh('api','user','--hostname','github.com','--jq','.login')
+                if user.returncode==0:break
+            if user.returncode:raise ValueError('No se completó el inicio de sesión. Puedes intentarlo de nuevo.')
         if user.returncode:return dict(user='',repos=[])
         repos=gh('api','--hostname','github.com','user/repos?per_page=100&sort=pushed','--jq','.[].full_name')
         return dict(user=user.stdout.strip(),repos=repos.stdout.splitlines() if not repos.returncode else [])
