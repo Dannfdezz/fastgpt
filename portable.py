@@ -54,18 +54,30 @@ def prepare(dest,update,ready,stop):
     real_profile=os.environ.get('USERPROFILE',str(Path.home()))
     os.environ.update(PATH=os.pathsep.join(map(str,[base/'git/cmd',base/'cli/bin',exe.parent,os.environ['PATH']])),GH_CONFIG_DIR=str(base/'github'),GH_NO_UPDATE_NOTIFIER='1',GH_NO_EXTENSION_UPDATE_NOTIFIER='1',HOME=str(base/'home'),USERPROFILE=str(base/'home'),OLLAMA_MODELS=str(dest/'models'),OLLAMA_NO_CLOUD='1',OLLAMA_HOST='127.0.0.1:21437',TEMP=str(base/'tmp'),TMP=str(base/'tmp'),GIT_CONFIG_GLOBAL=str(base/'home/.gitconfig'),GH_HOST='github.com')
     update('Iniciando el motor local')
+    # Reutiliza el motor si sobrevivió al cierre anterior de la ventana.
     try:
-        with socket.socket() as sock:sock.bind(('127.0.0.1',21437))
-    except OSError:raise RuntimeError('Cierra la otra ventana de FastGPT')
-    with open('motor.log','w') as log:
-        proc=subprocess.Popen([exe,'serve'],stdout=log,stderr=log)
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open('http://127.0.0.1:21437/api/version',timeout=2) as r:
+            engine_ready=(r.status==200)
+    except Exception:
+        engine_ready=False
+    proc=None
+    log=None
+    try:
+        if not engine_ready:
+            with socket.socket() as sock:sock.bind(('127.0.0.1',21437))
+            log=open('motor.log','w')
+            proc=subprocess.Popen([exe,'serve'],stdout=log,stderr=log)
+        else:log=open(os.devnull,'w')
+    except OSError:raise RuntimeError('El motor local anterior sigue cerrándose. Espera unos segundos y vuelve a abrir FastGPT.')
+    with log:
         try:
-            for i in range(90):
-                if proc.poll()!=None:raise RuntimeError('No se pudo iniciar el motor. Consulta motor.log')
-                try:
-                    with socket.create_connection(('127.0.0.1',21437),timeout=1):break
-                except OSError:time.sleep(1)
-            else:raise TimeoutError('El motor no responde')
+            if proc is not None:
+                for i in range(90):
+                    if proc.poll()!=None:raise RuntimeError('No se pudo iniciar el motor. Consulta motor.log')
+                    try:
+                        with socket.create_connection(('127.0.0.1',21437),timeout=1):break
+                    except OSError:time.sleep(1)
+                else:raise TimeoutError('El motor no responde')
             model='qwen3.5:9b'
             if subprocess.run([exe,'show',model],capture_output=True).returncode:
                 update('Preparando Qwen 3.5 · 9B')
@@ -98,8 +110,9 @@ def prepare(dest,update,ready,stop):
             if browser.poll() is None:browser.terminate()
             server.shutdown()
         finally:
-            proc.terminate()
-            proc.wait(timeout=10)
+            if proc is not None:
+                proc.terminate()
+                proc.wait(timeout=10)
             if 'server' in locals():stop.set()
 if __name__=='__main__':
     import json,threading,ctypes
